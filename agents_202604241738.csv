@@ -1,0 +1,10 @@
+"id","name","description","icon_url","dify_app_id","dify_api_key","type","api_base_url","extra_config","is_active","created_at"
+4,有害物质检测报告,"",,"11",app-31pNi0joLYk0aty4Qb0dPKUE,api,http://192.168.100.230:8882/v1,"{}",true,2026-04-02 00:14:34.652
+7,研发专利,"",,"77",app-OOm6ZLoAoo0fvHPiBYov05Al,api,http://192.168.100.230:8882/v1,"{}",true,2026-04-02 00:49:04.522
+8,项目合同,"",,"88",app-BOlYy8e2k6ruO9D5unOzLMFu,api,http://192.168.100.230:8882/v1,"{}",true,2026-04-02 00:50:44.848
+9,生产SOP,"",,"99",app-LFGex5OdXRbnsH6xUOlEwuNF,api,http://192.168.100.230:8882/v1,"{}",true,2026-04-02 00:52:01.186
+10,固资管理,"",,"10",app-foKzbpjpHnrpz6WRYNlsOCr6,api,http://192.168.100.230:8882/v1,"{}",true,2026-04-02 00:54:49.777
+12,资讯,"",,"122",app-9qFvGPy1Hvgyd7Gyw4Jvr8fB,api,http://192.168.100.230:8882/v1,"{}",true,2026-04-02 00:56:45.144
+3,人事规章,"",,"100",app-GHBz5KvbHkvIYOhngPU6KdxY,api,http://192.168.100.230:8882/v1,"{}",true,2026-02-23 15:43:10.123
+1,体系文件,"",,"50",app-JN1is9njGLnEGiwmDKJKLrKS,api,http://192.168.100.230:8882/v1,"{}",true,2026-03-28 11:46:48.088
+16,通用入口,"",,"300",app-a0XFHKhJxK2q8oQNcVeD9vI8,api,http://192.168.100.230:8882/v1,"{}",true,2026-04-20 10:22:47.080

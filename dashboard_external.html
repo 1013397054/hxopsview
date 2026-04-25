@@ -1,0 +1,2215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HXAgent 员工使用情况分析 Dashboard (对外版)</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7fa;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            color: #2c3e50;
+            margin: 0 0 10px 0;
+        }
+        .section-title {
+            color: #34495e;
+            border-bottom: 2px solid #bdc3c7;
+            padding-bottom: 10px;
+            margin: 40px 0 20px 0;
+            font-size: 22px;
+            page-break-after: avoid;
+            break-after: avoid;
+        }
+        .section-header-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #bdc3c7;
+            padding-bottom: 10px;
+            margin: 40px 0 20px 0;
+            page-break-after: avoid;
+            break-after: avoid;
+        }
+        .section-header-flex h2 {
+            margin: 0;
+            color: #34495e;
+            font-size: 22px;
+        }
+        .date-filter {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+        }
+        .date-filter input {
+            padding: 5px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .chart-actions {
+            display: flex;
+            gap: 10px;
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 10;
+        }
+        .btn {
+            padding: 6px 12px;
+            background: #27ae60;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+        .btn:hover { background: #2ecc71; }
+        
+        /* Modal styles */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            width: 80%;
+            max-width: 800px;
+            max-height: 80vh;
+            overflow-y: auto;
+            position: relative;
+        }
+        .modal-close {
+            position: absolute;
+            top: 15px; right: 20px;
+            cursor: pointer;
+            font-size: 24px;
+            color: #7f8c8d;
+        }
+        table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        table.data-table th, table.data-table td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+        }
+        table.data-table th { background: #f4f7fa; font-weight: bold; }
+        .summary-cards {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .card {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            flex: 1;
+            min-width: 150px;
+            text-align: center;
+        }
+        .card h3 {
+            margin: 0 0 10px 0;
+            color: #7f8c8d;
+            font-size: 14px;
+        }
+        .card p {
+            margin: 0;
+            font-size: 28px;
+            font-weight: bold;
+            color: #3498db;
+        }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 20px;
+            page-break-inside: auto;
+        }
+        .chart-container {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+        .chart {
+            width: 100%;
+            height: 350px;
+        }
+        .full-width {
+            grid-column: 1 / -1;
+        }
+        .full-width .chart {
+            height: 400px;
+        }
+        
+        /* Two line text truncation */
+        .two-line-text {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.5em;
+            max-height: 3em;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>HXAgent 员工使用情况综合看板 (对外版)</h1>
+        <p>数据生成时间: 2026-04-25 15:44</p>
+    </div>
+
+    <!-- Top Summary Cards -->
+    <div class="summary-cards">
+        <div class="card">
+            <h3>总登录用户数</h3>
+            <p id="total-users">0</p>
+        </div>
+        <div class="card">
+            <h3>登录活跃用户数</h3>
+            <p id="active-users">0</p>
+        </div>
+        <div class="card">
+            <h3>Agent 对话总次数</h3>
+            <p id="total-chats">0</p>
+        </div>
+        <div class="card">
+            <h3>Agent 总 Token 耗量</h3>
+            <p id="total-tokens">0</p>
+        </div>
+        <div class="card">
+            <h3>收集反馈总数</h3>
+            <p id="total-feedback">0</p>
+        </div>
+    </div>
+
+    <!-- Section 1: Agent Usage Analysis -->
+    <div class="section-header-flex">
+        <h2>📊 1. Agent 助手使用情况分析</h2>
+        <div class="date-filter">
+            <label style="color:#27ae60; font-weight:bold;">筛选时间段：</label>
+            <input type="date" id="startDate" style="color:#27ae60; border-color:#27ae60;">
+            <span style="color:#27ae60;">至</span>
+            <input type="date" id="endDate" style="color:#27ae60; border-color:#27ae60;">
+        </div>
+    </div>
+    <div class="dashboard-grid">
+        <div class="chart-container full-width" style="position: relative;">
+            <div class="chart-actions">
+                <button class="btn" onclick="showAllUsers()">查看全部</button>
+            </div>
+            <div id="userAgentChart" class="chart" style="height: 350px;"></div>
+        </div>
+        <div class="chart-container">
+            <div id="agentUsageChart" class="chart"></div>
+        </div>
+        <div class="chart-container">
+            <div id="deptAgentChart" class="chart"></div>
+        </div>
+        <div class="chart-container">
+            <div id="agentTokensChart" class="chart"></div>
+        </div>
+        <div class="chart-container">
+            <div id="agentLatencyChart" class="chart"></div>
+        </div>
+    </div>
+
+    <!-- Section 2: Agent User Details -->
+    <div class="section-header-flex">
+        <h2>📋 2. Agent 用户明细 (按日统计)</h2>
+    </div>
+    <div class="dashboard-grid">
+        <div class="chart-container full-width" style="min-height: 480px;">
+            <table class="data-table" style="margin-top: 0;">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">排序</th>
+                        <th style="width: 120px;">日期</th>
+                        <th style="width: 100px;">姓名</th>
+                        <th style="width: 100px;">使用次数</th>
+                        <th>使用明细</th>
+                    </tr>
+                </thead>
+                <tbody id="rollingTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- User Modal -->
+    <div class="modal-overlay" id="userModal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal()">&times;</span>
+            <h3 style="margin-top: 0; color: #2c3e50;">全部调用 Agent 用户明细 (按日统计)</h3>
+            <table class="data-table" id="userTable">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">排序</th>
+                        <th style="width: 120px;">日期</th>
+                        <th style="width: 100px;">姓名</th>
+                        <th style="width: 100px;">使用次数</th>
+                        <th>使用明细</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // 注入分析好的 JSON 数据
+        const data = {
+  "logins": {
+    "overview": {
+      "usersTotal": 326,
+      "auditsTotal": 160,
+      "validAuditsTotal": 159,
+      "uniqueUsersLoggedIn": 17
+    },
+    "status": {
+      "success": 135,
+      "failed": 24
+    },
+    "failedReasons": {
+      "incorrect_password": 13,
+      "user_not_found": 11
+    },
+    "sources": {
+      "password": 159
+    },
+    "departments": {
+      "IT": 98,
+      "资讯组": 38,
+      "未知部门": 16,
+      "研发三部": 3,
+      "总经理室": 2,
+      "生产一部": 1,
+      "财务部": 1
+    },
+    "roles": {
+      "admin": 98,
+      "user": 50,
+      "未知角色": 11
+    },
+    "topUsers": {
+      "25060006": 2,
+      "26040006": 7,
+      "admin1": 98,
+      "李振甲": 17,
+      "刘健谊": 7,
+      "李浩": 5,
+      "潘学兵": 4,
+      "谈勇": 3,
+      "苗利军": 3,
+      "张彦霞": 3
+    },
+    "timeTrend": {
+      "dates": {
+        "2026-03-28": 2,
+        "2026-03-30": 1,
+        "2026-03-31": 5,
+        "2026-04-01": 6,
+        "2026-04-02": 1,
+        "2026-04-07": 9,
+        "2026-04-08": 6,
+        "2026-04-09": 5,
+        "2026-04-10": 1,
+        "2026-04-12": 13,
+        "2026-04-13": 18,
+        "2026-04-14": 12,
+        "2026-04-15": 25,
+        "2026-04-16": 5,
+        "2026-04-19": 6,
+        "2026-04-20": 4,
+        "2026-04-21": 23,
+        "2026-04-22": 7,
+        "2026-04-23": 9,
+        "2026-04-24": 1
+      },
+      "hours": {
+        "0": 13,
+        "1": 13,
+        "2": 26,
+        "3": 11,
+        "4": 7,
+        "5": 11,
+        "6": 11,
+        "7": 12,
+        "8": 20,
+        "9": 6,
+        "10": 10,
+        "11": 8,
+        "12": 2,
+        "14": 6,
+        "15": 2,
+        "17": 1
+      }
+    }
+  },
+  "agents": {
+    "overview": {
+      "totalChats": 126,
+      "totalTokens": 200746
+    },
+    "usage": {
+      "人事规章": 51,
+      "体系文件": 26,
+      "资讯": 19,
+      "生产SOP": 12,
+      "研发专利": 6,
+      "有害物质检测报告": 4,
+      "项目合同": 4,
+      "固资管理": 3,
+      "通用入口": 1
+    },
+    "tokens": {
+      "人事规章": 97042,
+      "体系文件": 42958,
+      "生产SOP": 22874,
+      "资讯": 22048,
+      "项目合同": 4974,
+      "研发专利": 4821,
+      "有害物质检测报告": 2924,
+      "固资管理": 2279,
+      "通用入口": 826
+    },
+    "latency": {
+      "通用入口": 25771,
+      "体系文件": 18628,
+      "项目合同": 14556,
+      "生产SOP": 13882.58,
+      "资讯": 9467.32,
+      "人事规章": 8479.78,
+      "研发专利": 8290.83,
+      "有害物质检测报告": 7090.5,
+      "固资管理": 5543
+    },
+    "departments": {
+      "IT": 72,
+      "资讯组": 39,
+      "研发三部": 5,
+      "财务部": 5,
+      "未知部门": 3,
+      "总经理室": 1,
+      "生产一部": 1
+    },
+    "users": {
+      "admin1": 72,
+      "李振甲": 21,
+      "谈勇": 5,
+      "苗利军": 5,
+      "sophie": 5,
+      "王萍": 5,
+      "刘健谊": 4,
+      "李浩": 3,
+      "张彦霞": 2,
+      "陈春兰": 1
+    },
+    "rawChats": [
+      {
+        "date": "2026-03-28",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2757,
+        "latency": 2060
+      },
+      {
+        "date": "2026-03-28",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2219,
+        "latency": 2655
+      },
+      {
+        "date": "2026-03-28",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1299,
+        "latency": 2421
+      },
+      {
+        "date": "2026-03-28",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2630,
+        "latency": 4846
+      },
+      {
+        "date": "2026-03-28",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2796,
+        "latency": 1778
+      },
+      {
+        "date": "2026-03-28",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 829,
+        "latency": 6673
+      },
+      {
+        "date": "2026-03-28",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1936,
+        "latency": 9590
+      },
+      {
+        "date": "2026-03-28",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2744,
+        "latency": 1699
+      },
+      {
+        "date": "2026-03-28",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2133,
+        "latency": 2250
+      },
+      {
+        "date": "2026-03-28",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2422,
+        "latency": 3976
+      },
+      {
+        "date": "2026-03-28",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2247,
+        "latency": 3255
+      },
+      {
+        "date": "2026-03-28",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 5061,
+        "latency": 8593
+      },
+      {
+        "date": "2026-03-28",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2537,
+        "latency": 4575
+      },
+      {
+        "date": "2026-03-29",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2218,
+        "latency": 2774
+      },
+      {
+        "date": "2026-03-31",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 931,
+        "latency": 8931
+      },
+      {
+        "date": "2026-03-31",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2269,
+        "latency": 2664
+      },
+      {
+        "date": "2026-03-31",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 3990,
+        "latency": 1542
+      },
+      {
+        "date": "2026-04-01",
+        "agent": "有害物质检测报告",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 704,
+        "latency": 9650
+      },
+      {
+        "date": "2026-04-01",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2171,
+        "latency": 10927
+      },
+      {
+        "date": "2026-04-01",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1963,
+        "latency": 7014
+      },
+      {
+        "date": "2026-04-01",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1877,
+        "latency": 5869
+      },
+      {
+        "date": "2026-04-01",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2257,
+        "latency": 6979
+      },
+      {
+        "date": "2026-04-07",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2121,
+        "latency": 6907
+      },
+      {
+        "date": "2026-04-07",
+        "agent": "体系文件",
+        "user": "陈春兰",
+        "dept": "总经理室",
+        "tokens": 2318,
+        "latency": 14882
+      },
+      {
+        "date": "2026-04-07",
+        "agent": "体系文件",
+        "user": "吕珍荣",
+        "dept": "生产一部",
+        "tokens": 2017,
+        "latency": 14884
+      },
+      {
+        "date": "2026-04-08",
+        "agent": "生产SOP",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1473,
+        "latency": 12269
+      },
+      {
+        "date": "2026-04-09",
+        "agent": "项目合同",
+        "user": "谈勇",
+        "dept": "研发三部",
+        "tokens": 1687,
+        "latency": 19630
+      },
+      {
+        "date": "2026-04-09",
+        "agent": "项目合同",
+        "user": "谈勇",
+        "dept": "研发三部",
+        "tokens": 1630,
+        "latency": 27645
+      },
+      {
+        "date": "2026-04-14",
+        "agent": "资讯",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1301,
+        "latency": 5294
+      },
+      {
+        "date": "2026-04-12",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1970,
+        "latency": 17050
+      },
+      {
+        "date": "2026-04-12",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 852,
+        "latency": 9491
+      },
+      {
+        "date": "2026-04-12",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2070,
+        "latency": 21180
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "资讯",
+        "user": "李浩",
+        "dept": "资讯组",
+        "tokens": 784,
+        "latency": 32503
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "人事规章",
+        "user": "谈勇",
+        "dept": "研发三部",
+        "tokens": 1970,
+        "latency": 31769
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1648,
+        "latency": 43280
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "体系文件",
+        "user": "谈勇",
+        "dept": "研发三部",
+        "tokens": 1802,
+        "latency": 7395
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "生产SOP",
+        "user": "谈勇",
+        "dept": "研发三部",
+        "tokens": 2173,
+        "latency": 48682
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "资讯",
+        "user": "李浩",
+        "dept": "资讯组",
+        "tokens": 899,
+        "latency": 8191
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "人事规章",
+        "user": "李浩",
+        "dept": "资讯组",
+        "tokens": 736,
+        "latency": 4923
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2008,
+        "latency": 6831
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2135,
+        "latency": 8549
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "有害物质检测报告",
+        "user": "周何源",
+        "dept": "资讯组",
+        "tokens": 905,
+        "latency": 7349
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "研发专利",
+        "user": "苗利军",
+        "dept": "资讯组",
+        "tokens": 770,
+        "latency": 4982
+      },
+      {
+        "date": "2026-04-14",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1640,
+        "latency": 6643
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "研发专利",
+        "user": "苗利军",
+        "dept": "资讯组",
+        "tokens": 771,
+        "latency": 6347
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "生产SOP",
+        "user": "苗利军",
+        "dept": "资讯组",
+        "tokens": 842,
+        "latency": 7809
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "生产SOP",
+        "user": "苗利军",
+        "dept": "资讯组",
+        "tokens": 1881,
+        "latency": 11706
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "生产SOP",
+        "user": "苗利军",
+        "dept": "资讯组",
+        "tokens": 1558,
+        "latency": 7380
+      },
+      {
+        "date": "2026-04-13",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1972,
+        "latency": 10809
+      },
+      {
+        "date": "2026-04-14",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1563,
+        "latency": 5812
+      },
+      {
+        "date": "2026-04-14",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1878,
+        "latency": 6882
+      },
+      {
+        "date": "2026-04-14",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 856,
+        "latency": 57046
+      },
+      {
+        "date": "2026-04-14",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1855,
+        "latency": 21712
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 609,
+        "latency": 18250
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 940,
+        "latency": 7675
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1780,
+        "latency": 9460
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2235,
+        "latency": 11415
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2630,
+        "latency": 13103
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "生产SOP",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2210,
+        "latency": 11906
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2344,
+        "latency": 12191
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "人事规章",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 1941,
+        "latency": 8239
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "生产SOP",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2233,
+        "latency": 10423
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "生产SOP",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1117,
+        "latency": 7566
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "生产SOP",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 2037,
+        "latency": 17363
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1166,
+        "latency": 9341
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "人事规章",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 1188,
+        "latency": 10333
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "资讯",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 862,
+        "latency": 9934
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1964,
+        "latency": 13626
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1067,
+        "latency": 8711
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "有害物质检测报告",
+        "user": "刘健谊",
+        "dept": "资讯组",
+        "tokens": 731,
+        "latency": 7375
+      },
+      {
+        "date": "2026-04-16",
+        "agent": "人事规章",
+        "user": "sophie",
+        "dept": "资讯组",
+        "tokens": 1241,
+        "latency": 10967
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "资讯",
+        "user": "刘健谊",
+        "dept": "资讯组",
+        "tokens": 1003,
+        "latency": 9123
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "人事规章",
+        "user": "刘健谊",
+        "dept": "资讯组",
+        "tokens": 1712,
+        "latency": 8673
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "人事规章",
+        "user": "刘健谊",
+        "dept": "资讯组",
+        "tokens": 1322,
+        "latency": 8794
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "人事规章",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 927,
+        "latency": 6877
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "研发专利",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 905,
+        "latency": 7427
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "研发专利",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 986,
+        "latency": 7174
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "项目合同",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 803,
+        "latency": 5978
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "项目合同",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 854,
+        "latency": 4971
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "固资管理",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 752,
+        "latency": 7398
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "固资管理",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 916,
+        "latency": 5042
+      },
+      {
+        "date": "2026-04-15",
+        "agent": "固资管理",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 611,
+        "latency": 4189
+      },
+      {
+        "date": "2026-04-16",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1721,
+        "latency": 135228
+      },
+      {
+        "date": "2026-04-16",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2283,
+        "latency": 8711
+      },
+      {
+        "date": "2026-04-16",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2083,
+        "latency": 7084
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1124,
+        "latency": 14548
+      },
+      {
+        "date": "2026-04-16",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1815,
+        "latency": 7361
+      },
+      {
+        "date": "2026-04-16",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1876,
+        "latency": 7837
+      },
+      {
+        "date": "2026-04-16",
+        "agent": "人事规章",
+        "user": "sophie",
+        "dept": "资讯组",
+        "tokens": 811,
+        "latency": 5842
+      },
+      {
+        "date": "2026-04-16",
+        "agent": "人事规章",
+        "user": "sophie",
+        "dept": "资讯组",
+        "tokens": 934,
+        "latency": 4632
+      },
+      {
+        "date": "2026-04-16",
+        "agent": "体系文件",
+        "user": "sophie",
+        "dept": "资讯组",
+        "tokens": 2171,
+        "latency": 8147
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "体系文件",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 2170,
+        "latency": 25385
+      },
+      {
+        "date": "2026-04-16",
+        "agent": "体系文件",
+        "user": "sophie",
+        "dept": "资讯组",
+        "tokens": 2063,
+        "latency": 11350
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 614,
+        "latency": 4711
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2019,
+        "latency": 12327
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 833,
+        "latency": 6558
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "研发专利",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 708,
+        "latency": 5754
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2053,
+        "latency": 8616
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2355,
+        "latency": 7234
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "生产SOP",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2328,
+        "latency": 10931
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "生产SOP",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2664,
+        "latency": 10571
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "资讯",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2385,
+        "latency": 8849
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "有害物质检测报告",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 584,
+        "latency": 3988
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "资讯",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 776,
+        "latency": 8661
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "资讯",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 1162,
+        "latency": 6866
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "研发专利",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 681,
+        "latency": 18061
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "资讯",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 682,
+        "latency": 5236
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "资讯",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 948,
+        "latency": 5600
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "资讯",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 1164,
+        "latency": 6442
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "资讯",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 1576,
+        "latency": 10331
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "资讯",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 1518,
+        "latency": 5783
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "资讯",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 1793,
+        "latency": 8857
+      },
+      {
+        "date": "2026-04-21",
+        "agent": "生产SOP",
+        "user": "刘义亮",
+        "dept": "未知部门",
+        "tokens": 2358,
+        "latency": 9985
+      },
+      {
+        "date": "2026-04-22",
+        "agent": "资讯",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 805,
+        "latency": 6630
+      },
+      {
+        "date": "2026-04-22",
+        "agent": "资讯",
+        "user": "李振甲",
+        "dept": "资讯组",
+        "tokens": 1978,
+        "latency": 17200
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "人事规章",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 593,
+        "latency": 4818
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "资讯",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 760,
+        "latency": 7775
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "资讯",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 746,
+        "latency": 8420
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "体系文件",
+        "user": "admin1",
+        "dept": "IT",
+        "tokens": 2195,
+        "latency": 14428
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "通用入口",
+        "user": "王萍",
+        "dept": "财务部",
+        "tokens": 826,
+        "latency": 25771
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "资讯",
+        "user": "王萍",
+        "dept": "财务部",
+        "tokens": 906,
+        "latency": 8184
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "人事规章",
+        "user": "王萍",
+        "dept": "财务部",
+        "tokens": 748,
+        "latency": 31977
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "人事规章",
+        "user": "张彦霞",
+        "dept": "未知部门",
+        "tokens": 717,
+        "latency": 5922
+      },
+      {
+        "date": "2026-04-23",
+        "agent": "人事规章",
+        "user": "张彦霞",
+        "dept": "未知部门",
+        "tokens": 1171,
+        "latency": 6253
+      },
+      {
+        "date": "2026-04-24",
+        "agent": "人事规章",
+        "user": "王萍",
+        "dept": "财务部",
+        "tokens": 1411,
+        "latency": 9877
+      },
+      {
+        "date": "2026-04-24",
+        "agent": "人事规章",
+        "user": "王萍",
+        "dept": "财务部",
+        "tokens": 2477,
+        "latency": 13180
+      }
+    ]
+  },
+  "feedback": {
+    "overview": {
+      "totalFeedback": 23
+    },
+    "departments": {
+      "生管": 7,
+      "财务": 7,
+      "研发": 6,
+      "生产一部": 3
+    },
+    "persons": {
+      "张小奇/张香丽": 7,
+      "黄沙沙": 6,
+      "王萍": 5,
+      "查培波": 3,
+      "陆彦彤": 2
+    },
+    "rawList": [
+      {
+        "id": "1",
+        "dept": "生管",
+        "person": "张小奇/张香丽",
+        "problem": "BOM搭建原则",
+        "path": "请研发提供",
+        "date": "4/24/26",
+        "suggestion": "以便新人或者不熟悉人员快速掌握",
+        "remark": ""
+      },
+      {
+        "id": "2",
+        "dept": "生管",
+        "person": "张小奇/张香丽",
+        "problem": "内部料号编码原则",
+        "path": "请研发提供",
+        "date": "4/24/26",
+        "suggestion": "以便新人或者不熟悉人员快速掌握",
+        "remark": ""
+      },
+      {
+        "id": "3",
+        "dept": "生管",
+        "person": "张小奇/张香丽",
+        "problem": "某料号在某日期：库存多少/入库多少等",
+        "path": "",
+        "date": "4/24/26",
+        "suggestion": "优先考虑接入ERP外挂查询系统",
+        "remark": "此系统使用人数多、频率极高、适用于初期调研测试"
+      },
+      {
+        "id": "4",
+        "dept": "生管",
+        "person": "张小奇/张香丽",
+        "problem": "委外发料申请单怎么生成的",
+        "path": "",
+        "date": "4/24/26",
+        "suggestion": "在Tiptop由生管在工单维护作业(asfi301)开立（3171/3181）委外工单、采购抛转生成对应采购单、再由生管在Tiptop里工单成套发料单维护作业（asfi511)生成系统发料单、审核后推送OA签核",
+        "remark": ""
+      },
+      {
+        "id": "5",
+        "dept": "生管",
+        "person": "张小奇/张香丽",
+        "problem": "委外发料申请单签核流程是什么",
+        "path": "",
+        "date": "4/24/26",
+        "suggestion": "此单据由申请人填写相关信息后签核流程依次为：部门课长-部门经副理-总经理室-仓库-警卫-申请人",
+        "remark": ""
+      },
+      {
+        "id": "6",
+        "dept": "生管",
+        "person": "张小奇/张香丽",
+        "problem": "生管新人培训相关资料",
+        "path": "文档系统/生管/新人培训",
+        "date": "4/24/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "7",
+        "dept": "生管",
+        "person": "张小奇/张香丽",
+        "problem": "生管教育培训课程相关资料",
+        "path": "文档系统/生管/教育培训课程",
+        "date": "4/24/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "8",
+        "dept": "财务",
+        "person": "王萍",
+        "problem": "2026年中国银行借款多少？",
+        "path": "文档库 >\n财务 >\nHTE >\n财务组 >\n出纳资料 >\n和信精密资料 >\n和信借款 >\n2026年 >\n中行",
+        "date": "4/24/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "9",
+        "dept": "财务",
+        "person": "王萍",
+        "problem": "2026年工商银行借款多少？",
+        "path": "文档库 >\n财务 >\nHTE >\n财务组 >\n出纳资料 >\n和信精密资料 >\n和信借款 >\n2026年 >\n工商银行",
+        "date": "4/24/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "10",
+        "dept": "财务",
+        "person": "王萍",
+        "problem": "2026年1月底银行余额多少？",
+        "path": "文档库 >\n财务 >\nHTE >\n财务组 >\n出纳资料 >\n和信精密资料 >\n对账单 >\n汇总表2026 >\n2026.1月",
+        "date": "4/24/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "11",
+        "dept": "财务",
+        "person": "王萍",
+        "problem": "和信平安银行15000256560062账号什么时候开的户？",
+        "path": "文档库 >\n财务 >\nHTE >\n财务组 >\n出纳资料 >\n和信精密资料 >\n开户、销户、变更银行回执",
+        "date": "4/24/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "12",
+        "dept": "财务",
+        "person": "王萍",
+        "problem": "在苏州农村商业银行开户需要什么材料？",
+        "path": "文档库 >\n财务 >\nHTE >\n财务组 >\n出纳资料 >\n和信精密资料 >\n苏州农商银行开户资料",
+        "date": "4/24/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "13",
+        "dept": "财务",
+        "person": "陆彦彤",
+        "problem": "请问公司员工借支与报销流程步骤？",
+        "path": "文档库 >\n财务 >财务AI来源数据",
+        "date": "4/24/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "14",
+        "dept": "财务",
+        "person": "陆彦彤",
+        "problem": "和信固定资产财产清单",
+        "path": "文档库 >\n财务 >财务AI来源数据",
+        "date": "4/24/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "15",
+        "dept": "生产一部",
+        "person": "查培波",
+        "problem": "人均产值数据",
+        "path": "http://fr.well-trust.com:9521/webroot/decision/view/report?viewlet=%25E7%2594%259F%25E4%25BA%25A7%25E6%258A%25A5%25E8%25A1%25A8%252F%25E4%25BA%25BA%25E5%259D%2587%25E4%25BA%25A7%25E5%2580%25BC%25E6%258A%25A5%25E8%25A1%25A82025.cpt&ref_t=design&ref_c=8520fd2b-aa26-4c56-a943-a89ee9319c07",
+        "date": "4/24/26",
+        "suggestion": "",
+        "remark": "该数据已有，查询可以按年/月查询，同时也可按区间月份查询"
+      },
+      {
+        "id": "16",
+        "dept": "生产一部",
+        "person": "查培波",
+        "problem": "料号的标准成本和实际成本分析总表",
+        "path": "TIPTOP/csdr001",
+        "date": "4/24/26",
+        "suggestion": "",
+        "remark": "查询该料号成本年度及月份的数据"
+      },
+      {
+        "id": "17",
+        "dept": "生产一部",
+        "person": "查培波",
+        "problem": "体系文件及管理办法可以模糊查询",
+        "path": "OA知识库/文档目录/体系文件",
+        "date": "4/24/26",
+        "suggestion": "",
+        "remark": "可以查询OA知识库/文档目录/体系文件"
+      },
+      {
+        "id": "18",
+        "dept": "研发",
+        "person": "黄沙沙",
+        "problem": "专利相关问题",
+        "path": "文档系统\\资料交换区(每月底清除)",
+        "date": "4/23/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "19",
+        "dept": "研发",
+        "person": "黄沙沙",
+        "problem": "物料建立规则",
+        "path": "文档系统\\资料交换区(每月底清除)",
+        "date": "4/23/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "20",
+        "dept": "研发",
+        "person": "黄沙沙",
+        "problem": "PLM 申请料号及变更如何操作",
+        "path": "文档系统\\资料交换区(每月底清除)",
+        "date": "4/23/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "21",
+        "dept": "研发",
+        "person": "黄沙沙",
+        "problem": "新产品导入流程是什么样子的？",
+        "path": "文档系统\\资料交换区(每月底清除)",
+        "date": "4/23/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "22",
+        "dept": "研发",
+        "person": "黄沙沙",
+        "problem": "变更管理流程是什么样子的？",
+        "path": "文档系统\\资料交换区(每月底清除)",
+        "date": "4/23/26",
+        "suggestion": "",
+        "remark": ""
+      },
+      {
+        "id": "23",
+        "dept": "研发",
+        "person": "黄沙沙",
+        "problem": "展图软件如何操作？",
+        "path": "文档系统\\资料交换区(每月底清除)",
+        "date": "4/23/26",
+        "suggestion": "",
+        "remark": ""
+      }
+    ]
+  }
+};
+
+        // --- Fill Top Summary Cards ---
+        document.getElementById('total-users').innerText = data.logins.overview.usersTotal;
+        document.getElementById('active-users').innerText = data.logins.overview.uniqueUsersLoggedIn;
+        document.getElementById('total-chats').innerText = data.agents.overview.totalChats;
+        document.getElementById('total-tokens').innerText = data.agents.overview.totalTokens.toLocaleString();
+        document.getElementById('total-feedback').innerText = data.feedback.overview.totalFeedback;
+
+        // --- Helper for Charts ---
+        const initChart = (id, option) => {
+            const chart = echarts.init(document.getElementById(id));
+            chart.setOption(option);
+            return chart;
+        };
+
+        // ==========================
+        // 1. Agent Charts & Filtering
+        // ==========================
+        
+        // Init Date Picker
+        const startDateInput = document.getElementById('startDate');
+        const endDateInput = document.getElementById('endDate');
+        
+        const today = new Date();
+        const lastMonth = new Date();
+        lastMonth.setMonth(today.getMonth() - 1);
+        
+        endDateInput.value = today.toISOString().split('T')[0];
+        startDateInput.value = lastMonth.toISOString().split('T')[0];
+
+        // Chart instances
+        const agentUsageChart = echarts.init(document.getElementById('agentUsageChart'));
+        const agentTokensChart = echarts.init(document.getElementById('agentTokensChart'));
+        const agentLatencyChart = echarts.init(document.getElementById('agentLatencyChart'));
+        const deptAgentChart = echarts.init(document.getElementById('deptAgentChart'));
+        const userAgentChart = echarts.init(document.getElementById('userAgentChart'));
+
+        function updateAgentCharts() {
+            // Default data fallback if rawChats is not yet injected
+            if (!data.agents.rawChats) {
+                // Agent Usage (Pie)
+                agentUsageChart.setOption({
+                    title: { text: '各 Agent 调用次数', left: 'center' },
+                    tooltip: { trigger: 'item' },
+                    legend: { bottom: '0%', type: 'scroll' },
+                    series: [{
+                        type: 'pie', radius: ['40%', '70%'],
+                        data: Object.entries(data.agents.usage).map(([name, value]) => ({ name, value })),
+                        itemStyle: { borderRadius: 5, borderColor: '#fff', borderWidth: 2 },
+                        label: { show: true, formatter: '{b} : {c} 次' }
+                    }]
+                });
+
+                // Agent Tokens (Bar)
+                const tokenEntries = Object.entries(data.agents.tokens).sort((a,b)=>a[1]-b[1]);
+                agentTokensChart.setOption({
+                    title: { text: '各 Agent Token 总耗量', left: 'center' },
+                    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                    xAxis: { type: 'value' },
+                    yAxis: { type: 'category', data: tokenEntries.map(e => e[0]) },
+                    series: [{
+                        type: 'bar', data: tokenEntries.map(e => e[1]),
+                        itemStyle: { color: '#9b59b6' },
+                        label: { show: true, position: 'right' }
+                    }]
+                });
+
+                // Agent Latency (Bar)
+                const latencyEntries = Object.entries(data.agents.latency).sort((a,b)=>b[1]-a[1]);
+                agentLatencyChart.setOption({
+                    title: { text: '各 Agent 平均响应时间 (毫秒)', left: 'center' },
+                    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                    xAxis: { type: 'category', data: latencyEntries.map(e => e[0]), axisLabel: { rotate: 30 } },
+                    yAxis: { type: 'value' },
+                    series: [{
+                        type: 'bar', data: latencyEntries.map(e => e[1]),
+                        itemStyle: { color: '#e67e22' },
+                        label: { show: true, position: 'top', formatter: (p) => (p.value/1000).toFixed(1) + 's' }
+                    }]
+                });
+
+                // Dept Agent Usage (Bar)
+                const deptAgentEntries = Object.entries(data.agents.departments).sort((a,b)=>b[1]-a[1]);
+                deptAgentChart.setOption({
+                    title: { text: '各部门调用 Agent 次数', left: 'center' },
+                    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                    xAxis: { type: 'category', data: deptAgentEntries.map(e => e[0]), axisLabel: { rotate: 30 } },
+                    yAxis: { type: 'value' },
+                    series: [{
+                        type: 'bar', data: deptAgentEntries.map(e => e[1]),
+                        itemStyle: { color: '#3498db' },
+                        label: { show: true, position: 'top' }
+                    }]
+                });
+
+                // User Agent Usage (Horizontal Bar)
+                const userAgentEntries = Object.entries(data.agents.users).sort((a,b)=>a[1]-b[1]);
+                userAgentChart.setOption({
+                    title: { text: '最活跃调用 Agent 用户 Top 10', left: 'center' },
+                    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                    xAxis: { type: 'value' },
+                    yAxis: { type: 'category', data: userAgentEntries.map(e => e[0]) },
+                    series: [{
+                        type: 'bar', data: userAgentEntries.map(e => e[1]),
+                        itemStyle: { color: '#1abc9c' },
+                        label: { show: true, position: 'right' }
+                    }]
+                });
+                if (typeof startRollingTable === 'function') {
+                    startRollingTable();
+                }
+                return;
+            }
+            
+            const start = startDateInput.value;
+            const end = endDateInput.value;
+            
+            const filteredChats = data.agents.rawChats.filter(c => {
+                if (!c.date || c.date === '未知日期') return true;
+                return c.date >= start && c.date <= end;
+            });
+            
+            const agentUsage = {};
+            const agentTokens = {};
+            const agentLatencySum = {};
+            const agentLatencyCount = {};
+            const deptAgentUsage = {};
+            const userAgentUsage = {};
+            
+            filteredChats.forEach(c => {
+                agentUsage[c.agent] = (agentUsage[c.agent] || 0) + 1;
+                agentTokens[c.agent] = (agentTokens[c.agent] || 0) + c.tokens;
+                agentLatencySum[c.agent] = (agentLatencySum[c.agent] || 0) + c.latency;
+                agentLatencyCount[c.agent] = (agentLatencyCount[c.agent] || 0) + 1;
+                deptAgentUsage[c.dept] = (deptAgentUsage[c.dept] || 0) + 1;
+                userAgentUsage[c.user] = (userAgentUsage[c.user] || 0) + 1;
+            });
+            
+            const agentLatencyAvg = {};
+            for (let name in agentLatencySum) {
+                agentLatencyAvg[name] = Number((agentLatencySum[name] / agentLatencyCount[name]).toFixed(2));
+            }
+            
+            // Re-render Echarts with filtered data
+            agentUsageChart.setOption({
+                title: { text: '各 Agent 调用次数', left: 'center' },
+                tooltip: { trigger: 'item' },
+                legend: { bottom: '0%', type: 'scroll' },
+                series: [{
+                    type: 'pie', radius: ['40%', '70%'],
+                    data: Object.entries(agentUsage).map(([name, value]) => ({ name, value })),
+                    itemStyle: { borderRadius: 5, borderColor: '#fff', borderWidth: 2 },
+                    label: { show: true, formatter: '{b} : {c} 次' }
+                }]
+            });
+            
+            const tokenEntries = Object.entries(agentTokens).sort((a,b)=>a[1]-b[1]);
+            agentTokensChart.setOption({
+                title: { text: '各 Agent Token 总耗量', left: 'center' },
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'value' },
+                yAxis: { type: 'category', data: tokenEntries.map(e => e[0]) },
+                series: [{
+                    type: 'bar', data: tokenEntries.map(e => e[1]),
+                    itemStyle: { color: '#9b59b6' },
+                    label: { show: true, position: 'right' }
+                }]
+            });
+            
+            const latencyEntries = Object.entries(agentLatencyAvg).sort((a,b)=>b[1]-a[1]);
+            agentLatencyChart.setOption({
+                title: { text: '各 Agent 平均响应时间 (毫秒)', left: 'center' },
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'category', data: latencyEntries.map(e => e[0]), axisLabel: { rotate: 30 } },
+                yAxis: { type: 'value' },
+                series: [{
+                    type: 'bar', data: latencyEntries.map(e => e[1]),
+                    itemStyle: { color: '#e67e22' },
+                    label: { show: true, position: 'top', formatter: (p) => (p.value/1000).toFixed(1) + 's' }
+                }]
+            });
+            
+            const deptAgentEntries = Object.entries(deptAgentUsage).sort((a,b)=>b[1]-a[1]).slice(-10);
+            deptAgentChart.setOption({
+                title: { text: '各部门调用 Agent 次数', left: 'center' },
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'category', data: deptAgentEntries.map(e => e[0]), axisLabel: { rotate: 30 } },
+                yAxis: { type: 'value' },
+                series: [{
+                    type: 'bar', data: deptAgentEntries.map(e => e[1]),
+                    itemStyle: { color: '#3498db' },
+                    label: { show: true, position: 'top' }
+                }]
+            });
+            
+            const userAgentEntries = Object.entries(userAgentUsage).sort((a,b)=>a[1]-b[1]).slice(-10);
+            userAgentChart.setOption({
+                title: { text: '最活跃调用 Agent 用户 Top 10', left: 'center' },
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'value' },
+                yAxis: { type: 'category', data: userAgentEntries.map(e => e[0]) },
+                series: [{
+                        type: 'bar', data: userAgentEntries.map(e => e[1]),
+                        itemStyle: { color: '#1abc9c' },
+                        label: { show: true, position: 'right' }
+                    }]
+                });
+                
+                if (typeof startRollingTable === 'function') {
+                    startRollingTable();
+                }
+            }
+        
+        startDateInput.addEventListener('change', updateAgentCharts);
+        endDateInput.addEventListener('change', updateAgentCharts);
+        
+        // -------------------------
+        // Modal, Excel & Rolling Logic
+        // -------------------------
+        let rollingTimer = null;
+        let currentRollingIndex = 0;
+        const ROLLING_PAGE_SIZE = 10;
+
+        // Render initial state
+        updateAgentCharts();
+        
+        // Ensure rolling table starts if it exists
+        if (typeof startRollingTable === 'function') {
+            startRollingTable();
+        }
+
+        function startRollingTable() {
+            const usage = getFilteredDailyUserUsage();
+            const tbody = document.getElementById('rollingTableBody');
+            if (!tbody) return;
+            
+            if (rollingTimer) clearInterval(rollingTimer);
+            
+            if (!usage || usage.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="padding: 30px; text-align: center; color: #7f8c8d;">暂无数据</td></tr>';
+                return;
+            }
+
+            currentRollingIndex = 0;
+
+            function renderPage() {
+                tbody.innerHTML = '';
+                const pageData = usage.slice(currentRollingIndex, currentRollingIndex + ROLLING_PAGE_SIZE);
+                pageData.forEach(row => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td>${row.rank}</td><td>${row.date}</td><td>${row.user}</td><td>${row.count}</td><td style="text-align: left;">${row.detailsStr}</td>`;
+                    tbody.appendChild(tr);
+                });
+                
+                currentRollingIndex += ROLLING_PAGE_SIZE;
+                if (currentRollingIndex >= usage.length) {
+                    currentRollingIndex = 0;
+                }
+            }
+
+            renderPage();
+            
+            if (usage.length > ROLLING_PAGE_SIZE) {
+                rollingTimer = setInterval(renderPage, 5000); // 5秒滚动一次
+            }
+        }
+
+        // Initialize rolling table manually once after script loads
+        setTimeout(() => {
+            startRollingTable();
+        }, 500);
+
+        function getFilteredDailyUserUsage() {
+            if (!data.agents.rawChats) {
+                return [];
+            }
+            const start = startDateInput.value;
+            const end = endDateInput.value;
+            
+            const filteredChats = data.agents.rawChats.filter(c => {
+                if (!c.date || c.date === '未知日期') return true;
+                return c.date >= start && c.date <= end;
+            });
+            
+            const dailyUsage = {};
+            filteredChats.forEach(c => {
+                const key = `${c.user}|${c.date}`;
+                if (!dailyUsage[key]) {
+                    dailyUsage[key] = { user: c.user, date: c.date, count: 0, details: {} };
+                }
+                dailyUsage[key].count++;
+                dailyUsage[key].details[c.agent] = (dailyUsage[key].details[c.agent] || 0) + 1;
+            });
+            
+            return Object.values(dailyUsage).sort((a, b) => {
+                if (a.date !== b.date) return b.date.localeCompare(a.date);
+                return b.count - a.count;
+            }).map((item, index) => {
+                const detailsStr = Object.entries(item.details)
+                    .map(([agentName, agentCount]) => `${agentName}${agentCount}次`)
+                    .join('，');
+                return {
+                    rank: index + 1,
+                    date: item.date,
+                    user: item.user,
+                    count: item.count,
+                    detailsStr: detailsStr
+                };
+            });
+        }
+
+        function showAllUsers() {
+            if (!data.agents.rawChats) {
+                alert("由于暂未更新后端数据，目前只能显示全量概要。请执行更新脚本以获取详情！");
+                return;
+            }
+            const usage = getFilteredDailyUserUsage();
+            if(usage.length === 0) return;
+
+            const tbody = document.querySelector('#userTable tbody');
+            tbody.innerHTML = '';
+            usage.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${row.rank}</td><td>${row.date}</td><td>${row.user}</td><td>${row.count}</td><td style="text-align: left;">${row.detailsStr}</td>`;
+                tbody.appendChild(tr);
+            });
+            document.getElementById('userModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('userModal').style.display = 'none';
+        }
+
+        // ==========================
+        // 2. Feedback Charts
+        // ==========================
+
+        // Feedback Dept (Pie)
+        const feedbackDeptData = Object.entries(data.feedback.departments).map(([name, value]) => ({ name, value }));
+        const feedbackDeptChart = initChart('feedbackDeptChart', {
+            title: { text: '各部门反馈问题数量', left: 'center' },
+            tooltip: { trigger: 'item' },
+            legend: { bottom: '5%' },
+            series: [{
+                type: 'pie', radius: '50%', data: feedbackDeptData,
+                itemStyle: { shadowBlur: 10, shadowOffsetX: 0, shadowColor: 'rgba(0, 0, 0, 0.5)' }
+            }]
+        });
+
+        // Feedback Person (Bar)
+        const feedbackPersonEntries = Object.entries(data.feedback.persons).sort((a,b)=>a[1]-b[1]);
+        const feedbackPersonChart = initChart('feedbackPersonChart', {
+            title: { text: '反馈问题最多的人员', left: 'center' },
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+            grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+            xAxis: { type: 'value' },
+            yAxis: { type: 'category', data: feedbackPersonEntries.map(e => e[0]) },
+            series: [{
+                type: 'bar', data: feedbackPersonEntries.map(e => e[1]),
+                itemStyle: { color: '#f39c12' },
+                label: { show: true, position: 'right' }
+            }]
+        });
+
+        // ==========================
+        // 3. Login Charts
+        // ==========================
+        
+        // Status (Pie)
+        const statusChart = initChart('statusChart', {
+            title: { text: '登录状态占比', left: 'center' },
+            tooltip: { trigger: 'item' },
+            legend: { bottom: '5%' },
+            color: ['#2ecc71', '#e74c3c'],
+            series: [{
+                type: 'pie', radius: '50%',
+                data: [
+                    { value: data.logins.status.success, name: '成功 (Success)' },
+                    { value: data.logins.status.failed, name: '失败 (Failed)' }
+                ]
+            }]
+        });
+
+        // Failed Reason (Pie)
+        const failedReasonChart = initChart('failedReasonChart', {
+            title: { text: '登录失败原因分析', left: 'center' },
+            tooltip: { trigger: 'item' },
+            legend: { bottom: '5%' },
+            color: ['#f39c12', '#e67e22', '#d35400'],
+            series: [{
+                type: 'pie', radius: ['40%', '70%'],
+                data: Object.entries(data.logins.failedReasons).map(([name, value]) => ({ name, value }))
+            }]
+        });
+
+        // Dept Login (Bar)
+        const deptLoginEntries = Object.entries(data.logins.departments);
+        const deptLoginChart = initChart('deptLoginChart', {
+            title: { text: '各部门登录活跃度', left: 'center' },
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+            grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+            xAxis: { type: 'category', data: deptLoginEntries.map(e=>e[0]), axisLabel: { rotate: 45 } },
+            yAxis: { type: 'value' },
+            series: [{
+                type: 'bar', data: deptLoginEntries.map(e=>e[1]),
+                itemStyle: { color: '#3498db' },
+                label: { show: true, position: 'top' }
+            }]
+        });
+
+        // User Login (Bar)
+        const userLoginEntries = Object.entries(data.logins.topUsers).sort((a,b)=>a[1]-b[1]);
+        const userLoginChart = initChart('userLoginChart', {
+            title: { text: '最活跃登录用户 Top 10', left: 'center' },
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+            grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+            xAxis: { type: 'value' },
+            yAxis: { type: 'category', data: userLoginEntries.map(e=>e[0]) },
+            series: [{
+                type: 'bar', data: userLoginEntries.map(e=>e[1]),
+                itemStyle: { color: '#9b59b6' },
+                label: { show: true, position: 'right' }
+            }]
+        });
+
+        // Date Trend (Line)
+        const dateEntries = Object.entries(data.logins.timeTrend.dates);
+        const dateTrendChart = initChart('dateTrendChart', {
+            title: { text: '每日登录趋势', left: 'center' },
+            tooltip: { trigger: 'axis' },
+            grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+            xAxis: { type: 'category', boundaryGap: false, data: dateEntries.map(e=>e[0]) },
+            yAxis: { type: 'value' },
+            series: [{
+                type: 'line', data: dateEntries.map(e=>e[1]),
+                areaStyle: { opacity: 0.3 },
+                itemStyle: { color: '#e74c3c' },
+                smooth: true
+            }]
+        });
+
+        // Hour Trend (Bar + Line)
+        const hours = Array.from({length: 24}, (_, i) => i);
+        const hourValues = hours.map(h => data.logins.timeTrend.hours[h] || 0);
+        const hourLabels = hours.map(h => h.toString().padStart(2, '0') + ':00');
+        const hourTrendChart = initChart('hourTrendChart', {
+            title: { text: '24小时登录分布', left: 'center' },
+            tooltip: { trigger: 'axis' },
+            grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+            xAxis: { type: 'category', data: hourLabels, axisLabel: { rotate: 45 } },
+            yAxis: { type: 'value' },
+            series: [{
+                type: 'bar', data: hourValues,
+                itemStyle: { color: '#1abc9c' },
+                label: { show: true, position: 'top' }
+            }, {
+                type: 'line', data: hourValues,
+                smooth: true, itemStyle: { color: '#16a085' }
+            }]
+        });
+
+        // ==========================
+        // 6. User Feedback Table
+        // ==========================
+        function renderFeedbackTable() {
+            const tbody = document.getElementById('feedbackTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            
+            if (!data.feedback.rawList || data.feedback.rawList.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="padding: 30px; text-align: center; color: #7f8c8d;">暂无问题反馈数据</td></tr>';
+                return;
+            }
+
+            data.feedback.rawList.forEach(item => {
+                const tr = document.createElement('tr');
+                // Escape HTML for safety and build the row
+                const escapeHTML = str => String(str).replace(/[&<>'"]/g, tag => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+                }[tag] || tag));
+
+                tr.innerHTML = `
+                    <td style="text-align: center;">${escapeHTML(item.id)}</td>
+                    <td><div class="two-line-text" title="${escapeHTML(item.dept)}">${escapeHTML(item.dept)}</div></td>
+                    <td><div class="two-line-text" title="${escapeHTML(item.person)}">${escapeHTML(item.person)}</div></td>
+                    <td><div class="two-line-text" title="${escapeHTML(item.problem)}">${escapeHTML(item.problem)}</div></td>
+                    <td><div class="two-line-text" title="${escapeHTML(item.path)}">${escapeHTML(item.path)}</div></td>
+                    <td style="text-align: center;"><div class="two-line-text" title="${escapeHTML(item.date)}">${escapeHTML(item.date)}</div></td>
+                    <td><div class="two-line-text" title="${escapeHTML(item.suggestion)}">${escapeHTML(item.suggestion)}</div></td>
+                    <td><div class="two-line-text" title="${escapeHTML(item.remark)}">${escapeHTML(item.remark)}</div></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+        
+        // Initial render for the new feedback table
+        renderFeedbackTable();
+
+        // Resize charts on window resize
+        window.addEventListener('resize', () => {
+            const charts = [
+                agentUsageChart, agentTokensChart, agentLatencyChart, deptAgentChart, userAgentChart,
+                feedbackDeptChart, feedbackPersonChart,
+                statusChart, failedReasonChart, deptLoginChart, userLoginChart, dateTrendChart, hourTrendChart
+            ];
+            charts.forEach(c => c.resize());
+        });
+    </script>
+</body>
+</html>
